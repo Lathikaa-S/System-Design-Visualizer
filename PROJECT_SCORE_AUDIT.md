@@ -22,7 +22,7 @@ Source code was treated as the source of truth. “Implemented” means runnable
 | 16 | LLM integration | IMPLEMENTED | `aiService.analyzeArchitecture` | Explain backend-only OpenAI request; missing key is 503. |
 | 17 | Prompt engineering | IMPLEMENTED | `buildArchitecturePrompt` | Explain graph/data boundary and reviewer instructions. |
 | 18 | Structured outputs | IMPLEMENTED | `analysisSchema`, `analysisJsonSchema` | Explain strict schema then Zod parse. |
-| 19 | Git workflow | PARTIALLY IMPLEMENTED | README guidance; no `.git` directory | Explain environment blocked repository initialization. |
+| 19 | Git workflow | IMPLEMENTED | Git repository on `main`; verified initial commit `ee1c45e` (`Initial project implementation`) | Show `git status`, `git branch --show-current`, and `git log -1`. This is an honest initial-commit workflow; feature-branch history has not yet been created. |
 | 20 | Secrets management | IMPLEMENTED | `.env.example`, `config/env.js` | Show values are server environment only. |
 | 21 | Event Loop | IMPLEMENTED | fetch, pg, Mongoose, OpenAI async I/O | Explain I/O completion schedules continuations. |
 | 22 | Promises vs callbacks | IMPLEMENTED | `server/src/services/readArchitectureFixture.js`: callback `fs.readFile` adapter plus Promise wrapper, exercised by `server/tests/fixture-reader.test.js` | Callback reports I/O/JSON errors; Promise wrapper composes with async/await. |
@@ -36,7 +36,7 @@ Full-stack graph problem modelling, protected REST design, PostgreSQL JOIN, Mong
 
 ## Concepts needing improvement
 
-Add an honest Git history when filesystem permissions allow. Add a meaningful callback-based integration only if a product dependency genuinely requires it. Add focused automated tests.
+Add focused automated tests around live API and database behavior.
 
 ## External services not live-tested
 
@@ -48,4 +48,4 @@ JWT is stored in localStorage for the student project; secure HTTP-only cookies 
 
 ## Recommended next phase
 
-Add focused automated tests and run the app against development MongoDB/PostgreSQL, then establish real Git history.
+Add focused automated tests and run the app against development MongoDB/PostgreSQL.

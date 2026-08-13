@@ -116,11 +116,14 @@ Phase 2 is verified through startup/build and health-check checks. Vitest and Su
 
 ## Git workflow
 
+- Git is initialized on `main` with the honest initial commit `ee1c45e` (`Initial project implementation`).
 - Work in small, focused branches.
 - Use descriptive commits tied to an observable change.
 - Review changes before merging.
 - Keep secrets out of Git; `.env.example` contains keys only.
 - Do not manufacture history or claim unimplemented work.
+
+The repository currently has an initial-commit workflow only. Feature branches are recommended for future work, but no feature-branch history is claimed.
 
 ## Project score concept coverage
 
