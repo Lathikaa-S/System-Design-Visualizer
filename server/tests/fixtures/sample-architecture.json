@@ -1,0 +1,4 @@
+{
+  "components": [{ "id": "web", "type": "Web App", "name": "Web" }],
+  "connections": []
+}
