@@ -19,5 +19,6 @@ export async function request(path, { method = 'GET', body, token } = {}) {
     throw new Error(payload.error || `Request failed with status ${response.status}`);
   }
 
+  if (response.status === 204) return null;
   return response.json();
 }

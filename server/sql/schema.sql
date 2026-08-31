@@ -19,3 +19,6 @@ CREATE TABLE team_members (
   role VARCHAR(30) NOT NULL CHECK (role IN ('owner', 'member')),
   UNIQUE (team_id, user_id)
 );
+
+CREATE INDEX idx_team_members_user_id ON team_members(user_id);
+CREATE INDEX idx_team_members_team_role ON team_members(team_id, role);
