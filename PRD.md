@@ -1,88 +1,60 @@
 # Product Requirements Document — System Design Visualizer
 
-## Problem statement
+## Problem and model
 
-Software architectures are difficult to reason about once they include multiple services, databases, APIs, queues, and dependencies. Text notes and static diagrams make it easy to miss disconnected components, unsafe dependencies, or unclear ownership. This product will provide a visual, structured model that users can create, inspect, validate, save, and analyze.
+Software architectures become difficult to reason about when services, clients, databases, queues and external APIs are recorded only as notes or static diagrams. The product represents an architecture as a directed graph: typed components are nodes, connections are directed edges, deterministic rules identify structural problems, and an LLM supplies advisory feedback in a predictable schema.
 
-## Problem model
+This separation keeps visual state, persisted data, objective rules and non-deterministic advice distinct.
 
-An architecture is modelled as a directed graph:
+## Users
 
-- **Nodes** represent systems such as clients, services, databases, APIs, queues, and external providers.
-- **Edges** represent a dependency or data flow, with source, target, protocol, and optional label.
-- **Rules** inspect graph structure and node metadata for deterministic issues.
-- **Analysis** converts the graph into bounded context for a structured AI review; it does not replace deterministic checks.
+- Students practising how to explain system designs and trade-offs.
+- Junior developers turning an informal design into an inspectable graph.
+- Team members reviewing systems and dependencies under known ownership.
 
-This separates a design's visual shape, stored data, rule-based correctness, and advisory feedback.
+## Implemented goals and acceptance criteria
 
-## Target users and needs
+1. A user can register, log in, retain a session and log out.
+2. An authenticated user can create, list, open, edit and delete only their own graph projects.
+3. The editor can add typed components, connect them, edit metadata and save positions.
+4. The API rejects invalid, oversized, duplicate or dangling graph data.
+5. Deterministic rules report severity, explanation, recommendation and affected IDs.
+6. AI analysis runs only on the backend, receives bounded graph context and returns strict schema-validated JSON.
+7. The UI displays loading, error, empty, success and retry states on important asynchronous flows.
+8. Secrets remain outside Git and are required explicitly at server startup.
+9. Automated tests verify rules, input boundaries, authentication, REST flows and AI response parsing without external credentials.
 
-| User | Need |
-| --- | --- |
-| Student | Practise explaining a system design and see concrete gaps. |
-| Junior developer | Turn an informal design into an inspectable architecture graph. |
-| Team member | Save a design and understand its systems and dependencies. |
+## Non-functional requirements
 
-## Goals
-
-- Make architecture relationships visible and editable.
-- Persist reusable architecture designs.
-- Identify clear structural problems deterministically.
-- Provide explainable, structured AI recommendations.
-- Keep the product understandable enough for a student project and viva.
+- Owner scoping on every project database operation.
+- Parameterized SQL for user and team queries.
+- Predictable HTTP status codes and safe error bodies.
+- Compound MongoDB and SQL indexes for current access patterns.
+- Responsive layouts for desktop and narrow screens.
+- Maximum 200 components and 500 connections per request to bound API/prompt work.
+- AI findings are advisory and never bypass deterministic checks.
 
 ## Non-goals
 
-- Automatically generating production infrastructure.
-- Replacing security or architecture review by experts.
-- Executing deployed systems or monitoring live traffic.
-- Calling an LLM directly from the browser.
+- Generating or deploying production infrastructure.
+- Replacing expert architecture/security review.
+- Live collaborative editing, payments or social login.
+- Uploading arbitrary files or executing user code.
+- Treating an LLM response as a security guarantee.
 
-## User stories
+## Main user flow
 
-- As a user, I want to add and connect architecture components so I can represent a system.
-- As a user, I want to save and reopen a graph so I can iterate on a design.
-- As a user, I want rule violations with explanations so I can correct obvious mistakes.
-- As a user, I want structured analysis so I can discuss trade-offs and improvements.
-- As a team member, I want designs associated with a team so ownership is clear.
+1. Register or log in.
+2. Create a project from the dashboard.
+3. Add components and connections in the visual editor.
+4. Save the architecture to MongoDB.
+5. Run deterministic validation and select affected nodes from the issue panel.
+6. Request AI review; the backend validates the persisted graph, builds a guarded prompt, validates structured output, records usage and stores the report.
 
-## Functional requirements (planned)
+## Constraints and trade-offs
 
-1. Render an architecture editor with node and edge creation, editing, and deletion.
-2. Support architecture project creation, retrieval, update, and deletion.
-3. Run deterministic graph validation and return machine-readable issues.
-4. Authenticate users and associate users with teams and team roles.
-5. Request LLM analysis through the backend and validate its structured response.
-6. Return predictable REST responses and error formats.
+JavaScript is used end to end. MongoDB stores the variable nested graph aggregate, while PostgreSQL preserves identity/team referential integrity. Two databases increase setup cost but fit the two data shapes. Synchronous AI calls simplify the user flow but should become queued work under load. Local-storage JWTs are acceptable for this educational build but secure cookies are the production improvement.
 
-## Non-functional requirements (planned)
+## Future work
 
-- Responsive editor interactions for typical student-sized graphs.
-- Clear validation messages linked to relevant node or edge IDs.
-- Input validation and safe error messages.
-- Secrets retained only in backend environment configuration.
-- Maintainable separation of routes, controllers, services, and persistence.
-
-## Main features
-
-Architecture editor, graph persistence, deterministic validation, accounts/teams, and AI-assisted analysis are the planned primary features.
-
-## Constraints
-
-- JavaScript is the planned implementation language.
-- MongoDB is reserved for flexible graph documents; PostgreSQL is reserved for relational identities and memberships.
-- The OpenAI API must be accessed only through the backend.
-- AI output must conform to a backend-validated schema before it is returned.
-- The project should avoid unnecessary infrastructure and remain explainable in a viva.
-
-## Security requirements (planned)
-
-- Hash passwords with bcrypt; issue and verify JWTs server-side.
-- Require authorization before graph/team operations.
-- Keep `.env` ignored and never expose API keys in client bundles.
-- Validate request bodies, graph payloads, and LLM output.
-- Use appropriate HTTP status codes without leaking internal errors.
-
-## Future improvements
-
-Graph version history, sharing controls, collaborative editing, richer rule packs, diagram import/export, and queued analysis for longer requests.
+Graph version history, team project authorization, distributed rate limiting, collaborative WebSockets, deployment manifests, export/import, queued AI jobs and live-service end-to-end tests are intentionally not claimed as implemented.

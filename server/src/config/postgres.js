@@ -11,6 +11,6 @@ export async function verifyPostgresConnection(pool) {
     await pool.query('SELECT 1');
     console.info('PostgreSQL connected.');
   } catch (error) {
-    throw new Error(`PostgreSQL connection failed: ${error.message}`);
+    throw new Error(`PostgreSQL connection failed: ${error.message}`, { cause: error });
   }
 }

@@ -1,31 +1,63 @@
-# Viva Concept Map
+# Viva Concept-to-Evidence Map
 
-This map records repository-verifiable evidence. Phase 2 implements only the small foundation items explicitly identified below; all other concepts remain planned.
+Source code is the authority. Line references match the current `main` branch after the completion commits.
 
-| Concept | Planned evidence location | Planned implementation | Why it belongs in the product | Viva explanation | Status |
-| --- | --- | --- | --- | --- | --- |
-| React component composition | `client/src/App.jsx`, `pages/AuthPage.jsx`, `components/ProtectedRoute.jsx` | Compose routed forms and protected page wrappers | Authentication has reusable page/security UI concerns | Route elements compose shared auth components; unauthenticated access is redirected | IMPLEMENTED — PHASE 3 |
-| State management with useState | `client/src/pages/AuthPage.jsx`, `context/AuthContext.jsx` | Controlled fields, submit/error state, and auth status | Forms and session state must update UI | `useState` changes render state for loading, errors, and authenticated user | IMPLEMENTED — PHASE 3 |
-| Side effects with useEffect | `client/src/context/AuthContext.jsx`, `pages/ProfilePage.jsx` | Verify stored JWT and fetch teams | Session and team data come from external APIs | Effects load data after render; invalid stored token becomes unauthenticated | IMPLEMENTED — PHASE 3 |
-| Async data fetching from API | `client/src/services/auth.js`, `services/api.js` | Real register/login/me/team requests | React must not access PostgreSQL directly | Async requests await JSON and surface API failure messages | IMPLEMENTED — PHASE 3 |
-| Client-side routing | `client/src/main.jsx`, `client/src/App.jsx` | React Router handles all specified placeholder routes | Future pages need stable URLs | `BrowserRouter` and `Routes` map paths to page elements | IMPLEMENTED — PHASE 2 FOUNDATION |
-| Problem modeling | `PRD.md`, graph model in `LLD.md` | Model architecture as nodes and directed edges | The product's core problem is architecture relationships | The graph represents components and dependencies explicitly | PLANNED — NOT IMPLEMENTED YET |
-| System design basics | `HLD.md` | Browser, API, databases, and LLM boundaries | Product spans multiple systems | HLD explains responsibilities and data flow | PLANNED — NOT IMPLEMENTED YET |
-| RESTful endpoint design | `server/src/routes/authRoutes.js`, `teamRoutes.js` | Auth actions and protected team collection endpoints | Browser needs secure account/team resources | POST creates a session/account action; GET retrieves identity or memberships | IMPLEMENTED — PHASE 3 |
-| HTTP status codes | `authController.js`, `errorHandler.js` | 201 register, 200 reads/login, 400 invalid input, 401 bad auth, 409 duplicate | Clients need distinguishable failures | Incorrect credentials safely return 401; duplicate email returns 409 | IMPLEMENTED — PHASE 3 |
-| Server-side error handling | `server/src/middleware/errorHandler.js`, `errors/AppError.js` | Maps expected errors safely and hides unexpected details | Auth errors must not leak internals | Malformed JSON returns 400; unexpected errors return generic 500 | IMPLEMENTED — PHASE 3 |
-| Middleware | `server/src/middleware/authenticate.js` | Verifies Bearer JWT and adds `request.auth.userId` | Protected endpoints need a shared guard | Missing, expired, or invalid tokens yield 401 before controllers | IMPLEMENTED — PHASE 3 |
-| MongoDB schema modeling | `backend/src/models/ArchitectureProject.js` | Nested project graph document schema | Graph shape is flexible and aggregate-oriented | A project contains nodes and edges together | PLANNED — NOT IMPLEMENTED YET |
-| MongoDB CRUD operations | `backend/src/services/projectService.js` | Create, list, read, update, delete project documents | Users must manage saved designs | CRUD maps to project lifecycle | PLANNED — NOT IMPLEMENTED YET |
-| Relational schema design with PK/FK | `server/sql/schema.sql` | Users, teams, and memberships with UUID PKs, FKs, email uniqueness and unique membership | Team membership is relational data | Constraints prevent orphan memberships and duplicate user/team rows | IMPLEMENTED — PHASE 3 |
-| SQL JOINs | `server/src/services/teamService.js` `listForUser` | Parameterized `teams JOIN team_members` query | Profile needs the user's team role | SQL joins tables at the database, including only memberships for `$1` | IMPLEMENTED — PHASE 3 |
-| LLM API integration | `backend/src/ai/analyzeArchitecture.js` | Backend-only OpenAI request | AI feedback is a product feature | Server protects the API key and governs requests | PLANNED — NOT IMPLEMENTED YET |
-| Prompt engineering | `backend/src/ai/buildAnalysisPrompt.js` | Supply graph context, constraints, and required schema | Analysis must be relevant and bounded | Prompt tells the model what to assess and return | PLANNED — NOT IMPLEMENTED YET |
-| Structured outputs | `backend/src/ai/analysisSchema.js` | Validate summary, risks, recommendations, assumptions | UI needs predictable AI data | Schema validation prevents arbitrary output reaching client | PLANNED — NOT IMPLEMENTED YET |
-| Git workflow | Repository `.git`; branch `main`; commit `ee1c45e` (`Initial project implementation`) | The project has a real Git repository and honest initial implementation commit | Source history makes the project state traceable | Demonstrate `git status`, `git branch --show-current`, and `git log -1`; this proves the current initial-commit workflow, while feature-branch work remains a future practice rather than claimed history | IMPLEMENTED — PHASE 8 |
-| Environment variables and secrets management | `.env.example`, `server/src/config/env.js` | Load server configuration from ignored `.env` | Keys and connection strings are sensitive | Example names are safe; required database values fail clearly when absent | IMPLEMENTED — PHASE 2 FOUNDATION |
-| JavaScript Event Loop | `client/src/context/AuthContext.jsx`, `server/src/services/authService.js` | Fetch, bcrypt, JWT and PostgreSQL operations are non-blocking async work | The app serves concurrent UI/API work | Completed I/O schedules Promise continuations without blocking render/request setup | IMPLEMENTED — PHASE 3 |
-| JavaScript Promises vs callbacks | `server/src/services/readArchitectureFixture.js`, `server/tests/fixture-reader.test.js` | Callback-based `fs.readFile` is exposed as `readArchitectureFixtureCallback`; Promise wrapper `readArchitectureFixture` is consumed with async/await | Fixture loading is useful development/test I/O and matches the project's asynchronous composition style | Callback errors propagate; the Promise resolves parsed JSON or rejects I/O/parse failures | IMPLEMENTED — PHASE 8 |
-| JavaScript async/await | `server/src/services/authService.js`, `client/src/pages/AuthPage.jsx` | Await bcrypt, SQL, fetch-based authentication and errors | Authentication crosses several async boundaries | `try/catch/finally` keeps failure handling readable | IMPLEMENTED — PHASE 3 |
-| JavaScript Closures | `backend/src/services/createArchitectureValidator.js` | `createArchitectureValidator(rules)` returns a validator retaining configured rules | Validation needs configurable rule sets | Returned function closes over `rules` after factory returns | PLANNED — NOT IMPLEMENTED YET |
-| JavaScript Hoisting | `server/src/services/architectureValidator.js`, `createArchitectureValidator` | Calls the real `buildValidationResult` helper before its nested declaration | Validation summary creation is genuine product behavior | Function declarations are hoisted; no artificial `var` demonstration is used | IMPLEMENTED — PHASE 8 |
+## Mandatory concepts (25/25 implemented)
+
+| Concept | Exact evidence | What to demonstrate |
+| --- | --- | --- |
+| React component composition | `client/src/App.jsx:40-59`; `components/ValidationPanel.jsx` | Routed pages compose protected routes and reusable result panels. |
+| State with `useState` | `client/src/pages/DashboardPage.jsx:9-15`; `EditorPage.jsx:15-21` | Separate graph, request and form states trigger renders. |
+| Side effects with `useEffect` | `client/src/context/AuthContext.jsx:10-23`; `DashboardPage.jsx:17-29` | Session/project requests run after render with cleanup guards. |
+| Async API fetching | `client/src/services/api.js:7-23`; `DashboardPage.jsx:19-27` | Fetch returns Promises; status/error payloads propagate. |
+| Client-side routing | `client/src/App.jsx:50-59` | Browser routes map to public/protected pages. |
+| Problem modeling | `PRD.md`; `server/src/models/Project.js:3-40` | Architecture is a directed graph of typed components and connections. |
+| System design basics | `HLD.md`; `server/src/app.js:11-21` | Explain browser → Express → Mongo/Postgres/OpenAI boundaries. |
+| REST endpoint design | `server/src/routes/projectRoutes.js:8-49` | Collection/item routes implement lifecycle, validation and analysis. |
+| HTTP status codes | `projectRoutes.js:11-47`; `middleware/errorHandler.js:1-10` | Point to 201, 204 and normalized 4xx/5xx paths. |
+| Server-side error handling | `server/src/middleware/errorHandler.js:1-10`; `errors/AppError.js` | Expected errors preserve status; unexpected details are hidden. |
+| Middleware | `server/src/app.js:15-21`; `middleware/authenticate.js:4-18` | CORS/JSON/JWT/error middleware run around routes. |
+| Mongo schema modeling | `server/src/models/Project.js:3-46` | Embedded graph aggregate, validation/analysis fields and timestamps. |
+| Mongo CRUD | `server/src/services/projectService.js:7-30` | Owner-scoped create/find/update/delete Mongoose calls. |
+| Relational PK/FK | `server/sql/schema.sql:1-21` | UUID keys, membership foreign keys, cascade and unique pair. |
+| SQL JOINs | `server/src/services/teamService.js:3-11` | Parameterized teams/memberships inner JOIN. |
+| LLM API integration | `server/src/services/aiService.js:8-22` | Backend OpenAI call, configuration failure and safe provider error. |
+| Prompt engineering | `server/src/ai/architecturePrompt.js:3-20` | Role, scope, priorities, data boundary and bounded context. |
+| Structured outputs | `server/src/ai/analysisSchema.js:3-17`; `aiService.js:14-17` | Strict provider JSON Schema plus independent Zod parse. |
+| Git workflow | Repository history; completion commits listed in README/final report | Show incremental focused commits and a clean branch. |
+| Environment/secrets | `.gitignore`; `.env.example`; `server/src/config/env.js` | Required server values stay outside tracked files. |
+| JavaScript event loop | `DashboardPage.jsx:17-28`; `authService.js:15-27` | Network/SQL/bcrypt completion schedules Promise continuations. |
+| Promises vs callbacks | `server/src/services/readArchitectureFixture.js`; `tests/fixture-reader.test.js` | Callback error-first API is wrapped in a Promise for composition. |
+| `async`/`await` | `DashboardPage.jsx:31-47`; `authService.js:15-51` | Awaited I/O uses `try/catch/finally` or service error propagation. |
+| Closures | `server/src/services/architectureValidator.js:10-11`; `middleware/rateLimit.js:3-16` | Returned functions retain configured rules or per-client state. |
+| Hoisting | `server/src/services/architectureValidator.js:10` | Nested `buildValidationResult` is called before its function declaration. |
+
+## Optional concepts with genuine evidence
+
+| Concept | Exact evidence |
+| --- | --- |
+| Loading and error UI | `DashboardPage.jsx:11-12,60-63`; `EditorPage.jsx:64-65` |
+| Controlled forms | `AuthPage.jsx:8,32-37`; `DashboardPage.jsx:55-59` |
+| Form validation | `AuthPage.jsx:33-35`; `server/src/validators/authValidator.js` |
+| Responsive layout/styling | `client/src/styles.css:11-55` |
+| Request-body validation | `server/src/validators/projectValidator.js:14-64`; tests at `tests/project-validator.test.js:7-20` |
+| Embedding vs referencing | `models/Project.js:24-40`; design rationale in `LLD.md` |
+| Mongo aggregation pipelines | `projectService.js:32-38`; route at `projectRoutes.js:20-22` |
+| Mongo indexes | `models/Project.js:42-44` |
+| SQL indexes | `server/sql/schema.sql:23-24` |
+| Normalization basics | `server/sql/schema.sql:1-21` |
+| Password hashing | `server/src/services/authService.js:6,15-27,34-45` |
+| JWT issuance/verification | `authService.js:9-12`; `middleware/authenticate.js:4-18` |
+| Input sanitization/injection awareness | `projectValidator.js:8-64`; parameterized SQL in `authService.js:16-26`; prompt boundary in `architecturePrompt.js:10-18` |
+| Rate limiting | `middleware/rateLimit.js:3-16`; `routes/authRoutes.js` |
+| Prompt-injection defenses | `architecturePrompt.js:10-18`; `tests/ai-service.test.js:9-13` |
+| Unit tests | `server/tests/architecture-validator.test.js`, `project-validator.test.js`, `rate-limit.test.js`, `ai-service.test.js` |
+| Automated API integration tests | `server/tests/api.integration.test.js:23-40` |
+
+## Concepts that must not be claimed
+
+No repository evidence exists for frontend/backend deployment, file upload, SQL filtering/ordering/grouping as one complete concept, SQL ORM, SQL transactions, role-based authorization enforcement, OAuth, AI streaming, function calling/tool use, RAG, a maintained LLM eval set, a true autonomous multi-step agent, full token-and-cost monitoring, Docker, Redis caching, WebSockets, scheduled jobs, server-side rendering, payments, or a non-OpenAI third-party product API. Team roles are retrieved but not enforced, so RBAC must not be claimed. Token counts are returned, but currency cost is not calculated or stored.
+
+## Recommended viva order
+
+Choose no more than ten concepts per attempt. A strong first set is Mongo schema, Mongo CRUD, problem modeling, REST design, request validation, structured outputs, prompt engineering, JWT, integration testing and closures. For each answer: name the file/function, trace data/control flow, describe a failure case, and state one trade-off.

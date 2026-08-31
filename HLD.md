@@ -1,72 +1,63 @@
 # High-Level Design — System Design Visualizer
 
-## System overview
-
-The planned system is a React single-page application backed by an Express REST API. The frontend renders and edits an architecture graph. The backend owns authorization, validation, persistence, and LLM access.
-
-**Phase 3 implementation note:** React/Vite, Express, CORS, health checks, environment configuration, PostgreSQL-backed registration/login, bcrypt hashing, JWT middleware, protected user endpoints, and protected team-membership lookup now exist. The editor, MongoDB persistence operations, validation, and LLM functionality remain planned.
+## System context
 
 ```mermaid
 flowchart LR
-  U[User] --> F[React Frontend]
-  F -->|REST API / JWT| B[Express Backend]
-  B -->|Architecture graph documents| M[(MongoDB)]
+  U[Browser user] -->|React UI| F[React + React Flow]
+  F -->|REST / Bearer JWT| B[Express API]
+  B -->|Graph documents| M[(MongoDB)]
   B -->|Users, teams, memberships| P[(PostgreSQL)]
-  B -->|Structured analysis request| L[LLM API]
-  L -->|JSON response| B
+  B -->|Guarded prompt + JSON Schema| O[OpenAI Responses API]
+  O -->|Structured JSON + usage| B
 ```
 
-## Frontend architecture
+The browser is an untrusted client. Express is the system boundary for authentication, request validation, authorization, persistence, deterministic rules, AI prompts and error normalization.
 
-React pages will handle editor, project list, project detail, login, and team views. Reusable components will render the editor toolbar, graph nodes, issue panel, and analysis panel. A service layer will make API calls; routing will separate views.
+## Component responsibilities
 
-## Backend architecture
+- **React application:** routing, controlled forms, session context, dashboard, graph editing, and loading/error/result presentation.
+- **Express API:** CORS/JSON middleware, fixed-window auth limiting, JWT authentication, REST routing and centralized error conversion.
+- **Project service/MongoDB:** owner-scoped graph CRUD, embedded graph data, saved findings and aggregate statistics.
+- **Auth/team services/PostgreSQL:** password hashes, normalized identity/team relations and membership JOINs.
+- **Validation engine:** closure-configured pure rule functions and deterministic summaries.
+- **AI service:** bounded prompt construction, injection-aware instruction/data separation, strict JSON Schema request, Zod validation and token-usage reporting.
 
-Express routes delegate to controllers, which coordinate services. Middleware will authenticate requests, validate input, and normalize errors. Services will contain graph operations, deterministic validation, database access, and AI orchestration.
+## Main data flows
 
-## Data responsibilities
+### Authentication
 
-- **MongoDB:** architecture graph documents have nested, variable-size nodes, edges, metadata, and validation results. A document model fits this flexible aggregate.
-- **PostgreSQL:** users, teams, and memberships have stable relationships, constraints, and membership queries. Relational tables and joins fit this ownership model.
+`controlled form → POST auth route → rate limiter → input validator → auth service → PostgreSQL/bcrypt → JWT → AuthContext`
 
-Keeping these responsibilities separate avoids forcing graph data into many relational tables while preserving integrity for identity and team membership.
+Protected calls pass through JWT middleware, which puts the verified `sub` claim in `request.auth.userId`.
 
-## Authentication architecture
+### Save project
 
-The backend will hash passwords with bcrypt and issue JWTs after login. The frontend will send the token with protected REST requests. Express middleware will verify the token and attach the authenticated user context before controllers run.
+`React Flow state → API client → JWT middleware → graph validator → project service → owner-scoped Mongoose update → JSON response`
 
-Phase 3 implements this flow. PostgreSQL is the source of truth for users and memberships; `GET /api/teams` uses a parameterized SQL JOIN to return a member's team roles. The browser stores the short-lived JWT in localStorage for this educational implementation; a hardened production version should use secure HTTP-only cookies instead.
+Both request validation and Mongoose validators run. Owner ID is taken from the verified token, never from the request body.
 
-## Architecture editor
+### Analyze architecture
 
-React Flow will provide the planned graph canvas. The editor will translate user actions into a graph payload composed of typed nodes and directed edges. The API will be the persistence boundary; the browser will not connect to databases directly.
+`persisted project → deterministic validation → guarded prompt → OpenAI structured response → Zod parse → save analysis → UI`
 
-## Deterministic validation engine
+Deterministic findings become model context. User-entered text is serialized inside an explicit untrusted-data boundary. The service reports safe `502` errors for provider or parsing failures and never returns raw provider errors.
 
-The backend will evaluate explicit rules, such as required node fields, no dangling edges, unique node IDs, allowed connection types, reachable data stores, and no direct client-to-database edge. It will return issue objects with severity, message, rule ID, and affected element IDs.
+## Data ownership choices
 
-## LLM integration
+Components and connections are embedded in a MongoDB project because they are loaded and saved as one bounded aggregate. `ownerId` and optional `teamId` are cross-database identifiers rather than MongoDB object references; MongoDB does not enforce PostgreSQL foreign keys. Users, teams and memberships remain normalized in PostgreSQL because uniqueness and referential integrity matter.
 
-After deterministic validation, the backend may send a selected, sanitized graph summary and rule findings to the LLM API. The response must use a defined JSON shape and be schema-validated by the backend. AI feedback is advisory and must not be treated as a security guarantee.
+## Reliability, security and scaling
 
-## Data flow
-
-1. A user edits nodes and edges in the frontend.
-2. The frontend sends an authenticated REST request to Express.
-3. The backend validates payload and authorization, then stores/retrieves graph documents from MongoDB and ownership data from PostgreSQL as needed.
-4. A validation request runs deterministic rules and returns issues.
-5. An analysis request additionally calls the LLM through the backend, validates its JSON, and returns structured recommendations.
-
-## Error handling and security
-
-Controllers will return correct HTTP status codes; centralized middleware will turn expected errors into a consistent JSON shape and hide internal details. Inputs, JWTs, permissions, graph payloads, and AI responses will be validated. Environment variables keep database URLs, JWT secrets, and OpenAI keys out of source control.
-
-## Scalability considerations
-
-The initial design targets modest graph sizes. Stateless API instances can scale horizontally, while MongoDB and PostgreSQL indexes should support project and membership lookups. Long-running AI requests may later move to a queue.
+- Stateless JWT verification allows multiple API instances.
+- Compound indexes support owner/team project ordering; SQL indexes support membership lookups.
+- Request size limits and strict schemas bound graph and model work.
+- Parameterized SQL and typed normalization reduce injection risk.
+- bcrypt hashes passwords with 12 rounds.
+- The in-memory limiter is correct for one API process; distributed instances require a shared Redis store.
+- Synchronous AI calls can be moved to a queue with job status endpoints.
+- MongoDB/PostgreSQL backups and observability are deployment concerns, not present repository features.
 
 ## Major trade-offs
 
-- Two databases add operational complexity, but each matches a distinct data shape.
-- Deterministic rules are transparent but cannot judge every architecture trade-off; AI adds perspective but is non-deterministic.
-- Synchronous AI calls simplify the first version; background jobs may be needed later for reliability and latency.
+Two persistence systems are more operationally complex than one. The split is deliberate: graph aggregates fit documents while user/team relationships fit relational constraints. Deterministic rules are explainable but incomplete; AI adds broader suggestions but is non-deterministic. The current editor is direct and learnable, but versioning and real-time collaboration would require more concurrency design.

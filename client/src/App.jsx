@@ -29,9 +29,9 @@ function HomePage() {
 
   return (
     <main className="content">
-      <p className="eyebrow">Phase 2 foundation</p>
+      <p className="eyebrow">Interactive architecture workspace</p>
       <h1>System Design Visualizer</h1>
-      <p>Technical setup is in place. Product features will be added in later phases.</p>
+      <p>Model, save, validate, and review system architectures as connected components.</p>
       <p className="status" aria-live="polite">{backendStatus}</p>
     </main>
   );

@@ -1,134 +1,95 @@
 # System Design Visualizer
 
-## Overview
+System Design Visualizer is a full-stack application for modelling software architecture as an interactive directed graph. Authenticated users can create projects, add and connect typed components, save designs, run deterministic validation, and request schema-validated AI feedback.
 
-System Design Visualizer is a planned full-stack learning and developer tool for modelling software architectures as interactive graphs. Users will be able to draw services, databases, APIs, queues, and their dependencies; save a design; run deterministic validation; and request structured AI feedback.
+## Implemented architecture
 
-**Current status: Phase 3 — authentication and relational user/team foundation.** Authentication, protected user access, and team-membership retrieval are implemented; architecture-product features remain planned.
+| Area | Technology | Responsibility |
+| --- | --- | --- |
+| Frontend | React, Vite, React Router, React Flow | Auth, dashboard, visual editing, validation and analysis UI |
+| API | Node.js, Express | REST boundary, authentication, validation, errors and orchestration |
+| Graph persistence | MongoDB/Mongoose | Embedded components, connections, validation and analysis |
+| Identity and teams | PostgreSQL | Normalized users, teams and memberships |
+| AI | OpenAI Responses API, JSON Schema, Zod | Backend-only structured architecture review |
 
-## Planned features
+The backend owns database and OpenAI access. The browser only calls REST endpoints and never receives database credentials or the OpenAI key.
 
-- Visual architecture editor using nodes and edges
-- Saved architecture graph documents
-- Deterministic checks for invalid or risky designs
-- User and team ownership of designs
-- Structured AI architecture analysis, requested through the backend
+## Features
 
-## Planned stack
+- Registration/login with bcrypt password hashing and one-hour JWTs.
+- Protected routes and owner-scoped project operations.
+- Visual component/connection editing with React Flow.
+- MongoDB create, list, read, update and delete operations.
+- Deterministic graph rules with element-linked errors and warnings.
+- Structured AI review with prompt-injection boundaries and token-usage metadata.
+- PostgreSQL team-membership JOIN and relational constraints.
+- Owner dashboard statistics using a MongoDB aggregation pipeline.
+- Loading, error, retry, controlled-form and responsive UI states.
+- Unit and authenticated API integration tests.
 
-| Area | Planned technology |
-| --- | --- |
-| Frontend | React, Vite, JavaScript, React Router, React Flow |
-| Backend | Node.js, Express |
-| Graph documents | MongoDB |
-| Users and teams | PostgreSQL |
-| Authentication | bcrypt, JWT |
-| AI | OpenAI API via backend, validated structured JSON |
-| Testing | Vitest, Supertest |
+## Local setup
 
-## Architecture overview
+Prerequisites: Node.js 18+, npm, MongoDB and PostgreSQL.
 
-The browser application will call an Express REST API. The backend will store flexible graph documents in MongoDB and relational user/team data in PostgreSQL. It will be the only component permitted to call the LLM API, so API keys and output validation remain server-side.
+1. Copy `.env.example` to `.env` and fill in the required values.
+2. Apply `server/sql/schema.sql` to PostgreSQL.
+3. Run `npm ci` then `npm run dev` inside `server/`.
+4. Run `npm ci` then `npm run dev` inside `client/`.
+5. Open `http://localhost:5173`.
 
-See [HLD.md](HLD.md) and [LLD.md](LLD.md) for the planned design.
-
-## Development phases
-
-1. **Foundation (current):** documentation, ignores, and secret-free environment template.
-2. Frontend editor and client routing.
-3. Backend REST API, validation, and persistence.
-4. Authentication, teams, and AI analysis.
-5. Tests, hardening, and deployment preparation.
-
-## Implemented in Phase 2
-
-- React/Vite client with React Router placeholder routes.
-- Express API with JSON parsing, CORS, centralized fallback error handling, and `GET /api/health`.
-- A real browser health request that shows whether the API is reachable.
-- Mongoose and PostgreSQL connection foundations, configured from backend environment variables.
-- Initial PostgreSQL schema for users, teams, and memberships only; no account or team features exist.
-
-## Implemented in Phase 3
-
-- Registration, login, and current-user REST endpoints backed by PostgreSQL.
-- bcrypt password hashing; only `password_hash` is stored and it is never returned.
-- JWT issuance and reusable Bearer-token authentication middleware.
-- Protected dashboard and profile pages, login/register forms, logout, loading, and error states.
-- `GET /api/teams`, backed by a parameterized PostgreSQL `JOIN`, returns the authenticated user's team roles.
-
-For this student project the JWT is kept in `localStorage` to make client state understandable. This is not the most secure production pattern because an XSS vulnerability could expose it. A future production design should consider secure, HTTP-only, same-site cookies with CSRF protections.
-
-## Planned for future phases
-
-The visual editor, project persistence, validation rules, LLM analysis, advanced team management, and automated tests are not implemented yet.
-
-## Prerequisites
-
-- Node.js 18 or later
-- npm
-- A reachable MongoDB instance and PostgreSQL instance for starting the full backend
-
-## Setup and development
-
-1. Copy `.env.example` to `.env` at the repository root and provide local database connection strings.
-2. In `client/`, run `npm install`, then `npm run dev`.
-3. In `server/`, run `npm install`, then `npm run dev`.
-
-The client runs on Vite's local URL (normally `http://localhost:5173`) and calls the server at `http://localhost:5000` by default. Set `VITE_API_BASE_URL` only when the API uses another address; it must never contain server secrets.
+The API defaults to `http://localhost:5000`. `VITE_API_BASE_URL` may point the client to another API origin; it must never contain a secret.
 
 ## Environment variables
 
-| Variable | Used by | Purpose |
+| Variable | Required | Purpose |
 | --- | --- | --- |
-| `PORT` | Server | Express listening port; defaults to `5000` |
-| `CLIENT_ORIGIN` | Server | Allowed local frontend origin |
-| `MONGODB_URI` | Server | MongoDB connection string for future graph documents |
-| `DATABASE_URL` | Server | PostgreSQL connection string for users and teams |
-| `JWT_SECRET` | Server | Signs and verifies authentication tokens |
-| `OPENAI_API_KEY` | Future server phase | Reserved for future backend-only AI calls |
+| `MONGODB_URI` | Yes | MongoDB connection string |
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `JWT_SECRET` | Yes | JWT signing/verification secret |
+| `OPENAI_API_KEY` | For AI analysis | Server-only OpenAI credential |
+| `PORT` | No | API port; defaults to `5000` |
+| `CLIENT_ORIGIN` | No | Allowed browser origin |
+| `VITE_API_BASE_URL` | No | Public API base URL used by the client |
 
-`.env` is ignored. Do not commit credentials.
+`.env` and local variants are ignored. Only placeholder names belong in `.env.example`.
 
-## Database setup
-
-The backend verifies MongoDB and PostgreSQL during startup. Missing values or failed connections stop startup with a clear error; it never reports an unavailable database as connected. Apply `server/sql/schema.sql` to PostgreSQL before using authentication. PostgreSQL is the source of truth for users, teams, and memberships; MongoDB has no model or CRUD code in this phase.
-
-## Authentication API
+## API
 
 | Method | Endpoint | Result |
 | --- | --- | --- |
-| POST | `/api/auth/register` | Creates user and returns `201` with user and JWT |
-| POST | `/api/auth/login` | Returns `200` with user and JWT |
-| GET | `/api/auth/me` | Returns authenticated user; requires `Bearer <token>` |
-| GET | `/api/teams` | Returns authenticated user's teams and roles via SQL JOIN |
+| `GET` | `/api/health` | Service health |
+| `POST` | `/api/auth/register` | Create account and issue JWT |
+| `POST` | `/api/auth/login` | Verify password and issue JWT |
+| `GET` | `/api/auth/me` | Current authenticated user |
+| `GET` | `/api/teams` | User's teams and roles via SQL JOIN |
+| `GET/POST` | `/api/projects` | List/create projects |
+| `GET` | `/api/projects/stats` | Aggregated project/component/connection counts |
+| `GET/PUT/DELETE` | `/api/projects/:id` | Owner-scoped project lifecycle |
+| `POST` | `/api/projects/:id/validate` | Run and persist deterministic validation |
+| `POST` | `/api/projects/:id/analyze` | Validate, request AI review, validate output and persist report |
 
-## Health endpoint
+Protected endpoints require `Authorization: Bearer <token>`. Expected errors use safe JSON messages and appropriate `4xx`/`5xx` status codes.
 
-`GET http://localhost:5000/api/health` returns `200 OK` with:
+## Verification
 
-```json
-{ "status": "ok" }
+```bash
+cd server && npm ci && npm test
+cd client && npm ci && npm run build
 ```
 
-## Testing
+External MongoDB, PostgreSQL and OpenAI calls require local credentials and are not executed by the isolated test suite. The tests inject fakes at those boundaries and verify API, ownership, validation, prompt, schema and usage behavior.
 
-Phase 2 is verified through startup/build and health-check checks. Vitest and Supertest remain planned for a later testing phase.
+## Security and trade-offs
 
-## Git workflow
+- Auth endpoints have an in-memory fixed-window rate limiter. A distributed deployment should replace it with Redis-backed limiting.
+- JWTs are stored in `localStorage` for an understandable student implementation. Production should prefer secure HTTP-only same-site cookies plus CSRF protection.
+- User graph text is bounded and isolated as untrusted prompt data, but LLM output remains advisory.
+- MongoDB and PostgreSQL add operational complexity, but each matches a distinct graph-document or relational workload.
+- AI analysis is synchronous. A queue is appropriate if request volume or latency grows.
 
-- Git is initialized on `main` with the honest initial commit `ee1c45e` (`Initial project implementation`).
-- Work in small, focused branches.
-- Use descriptive commits tied to an observable change.
-- Review changes before merging.
-- Keep secrets out of Git; `.env.example` contains keys only.
-- Do not manufacture history or claim unimplemented work.
+## Documentation
 
-The repository currently has an initial-commit workflow only. Feature branches are recommended for future work, but no feature-branch history is claimed.
-
-## Project score concept coverage
-
-The planned evidence for all 25 required viva concepts is tracked honestly in [VIVA_CONCEPT_MAP.md](VIVA_CONCEPT_MAP.md). Every concept is currently marked **PLANNED — NOT IMPLEMENTED YET**.
-
-## Future improvements
-
-Potential later additions include graph versioning, collaborative editing, role-based access, custom validation packs, export/import, and asynchronous analysis jobs for large architectures.
+- [PRD.md](PRD.md) — product requirements and implemented acceptance criteria.
+- [HLD.md](HLD.md) — system boundaries and data flow.
+- [LLD.md](LLD.md) — schemas, endpoints, validation and error paths.
+- [VIVA_CONCEPT_MAP.md](VIVA_CONCEPT_MAP.md) — exact source evidence and claims to avoid.

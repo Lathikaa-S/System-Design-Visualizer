@@ -1,148 +1,69 @@
 # Low-Level Design — System Design Visualizer
 
-## Planned frontend structure
+## Source organization
 
-```
+```text
 client/src/
-  pages/          # Dashboard, Editor, Project, Login, Team
-  components/     # Canvas, typed nodes, toolbar, issue/analysis panels
-  services/       # REST client and endpoint-specific calls
-  hooks/          # Graph, auth, and data-fetching hooks
-  routes/         # React Router route definitions and guards
-```
-
-Components will compose the editor page; hooks will keep UI state and side effects close to their consumers. Services will isolate HTTP details from presentation components.
-
-## Planned backend structure
-
-```
+  components/   protected route and result panels
+  context/      authenticated session state
+  pages/        auth, dashboard, editor and profile flows
+  services/     fetch boundary for REST endpoints
 server/src/
-  routes/         # Endpoint registration
-  controllers/    # Request/response coordination
-  services/       # Projects, auth, validation, AI orchestration
-  middleware/     # Auth, request validation, error handling
-  validators/     # Request and graph schemas
-  models/         # MongoDB graph model and PostgreSQL access models
-  ai/             # Prompt construction and structured-output validation
-  config/         # Environment configuration
+  ai/           prompt and output contracts
+  config/       environment and database connections
+  controllers/  auth/team HTTP coordination
+  middleware/   JWT, rate limiting and error handling
+  models/       Mongoose graph document
+  routes/       REST resource endpoints
+  services/     auth, teams, projects, validation and AI
+  validators/   request normalization and constraints
+server/tests/   unit and authenticated API integration tests
 ```
 
-**Phase 3 implementation note:** auth routes/controllers/services, request validators, JWT authentication middleware, and team service/routes now exist alongside the Phase 2 foundation. MongoDB project models, project services, validation, and AI files remain unimplemented.
+## MongoDB project document
 
-## MongoDB architecture project schema (planned)
+A project embeds `components[]`, `connections[]`, validation results and the latest AI analysis. Components contain a stable string ID, supported type, display metadata, finite canvas position and flexible configuration. Connections contain a unique string ID and source/target component IDs. The request validator enforces uniqueness and referential validity because MongoDB cannot enforce relationships between embedded array elements.
 
-```json
-{
-  "_id": "ObjectId",
-  "ownerId": "postgres-user-uuid",
-  "teamId": "postgres-team-uuid | null",
-  "name": "Checkout platform",
-  "description": "...",
-  "nodes": [{ "id": "api", "type": "service", "label": "API", "data": {} }],
-  "edges": [{ "id": "web-api", "source": "web", "target": "api", "protocol": "HTTPS" }],
-  "createdAt": "ISO date",
-  "updatedAt": "ISO date"
-}
-```
+Indexes:
 
-`nodes.id` is unique within a project; every edge source and target must reference an existing node.
+- `{ ownerId: 1, updatedAt: -1 }` supports the owner dashboard.
+- `{ teamId: 1, updatedAt: -1 }` is sparse and prepares team ordering without indexing personal null values.
 
-## PostgreSQL schema (planned)
+The statistics endpoint uses `$match`, `$project`, `$group` and final `$project` stages to compute counts and an average without loading all project documents into Node.js.
 
-```sql
-CREATE TABLE users (
-  id UUID PRIMARY KEY,
-  name VARCHAR(100) NOT NULL,
-  email VARCHAR(255) UNIQUE NOT NULL,
-  password_hash TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+## PostgreSQL schema
 
-CREATE TABLE teams (
-  id UUID PRIMARY KEY,
-  name VARCHAR(120) NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+`users` and `teams` each have UUID primary keys. `team_members` is the normalized many-to-many relationship with foreign keys, cascade deletion, a role check and a unique `(team_id, user_id)` constraint. User and team/role indexes match the membership filters. Queries use positional parameters.
 
-CREATE TABLE team_members (
-  id UUID PRIMARY KEY,
-  team_id UUID NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  role VARCHAR(30) NOT NULL CHECK (role IN ('owner', 'member')),
-  UNIQUE (team_id, user_id)
-);
-```
+## Request validation
 
-Planned membership lookup:
+Project requests are normalized into an allowlisted shape. Limits are 120 characters for names, 1,000 for project descriptions, 200 components and 500 connections. Component types are allowlisted. IDs must be non-empty and unique; every edge endpoint must exist. Unknown object properties are discarded rather than passed to MongoDB.
 
-```sql
-SELECT t.id, t.name, tm.role
-FROM teams t
-JOIN team_members tm ON tm.team_id = t.id
-WHERE tm.user_id = $1;
-```
+Auth validators trim/lowercase emails and check name, email and password bounds. Database uniqueness remains the final concurrent duplicate-account guard.
 
-## Planned REST API
+## Validation engine
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| POST | `/api/auth/register` | Create a user, bcrypt hash, and JWT |
-| POST | `/api/auth/login` | Authenticate using bcrypt and return a JWT |
-| GET | `/api/auth/me` | Return authenticated user |
-| GET | `/api/projects` | List accessible projects |
-| POST | `/api/projects` | Create a graph project |
-| GET | `/api/projects/:id` | Fetch one project |
-| PUT | `/api/projects/:id` | Replace/update a project graph |
-| DELETE | `/api/projects/:id` | Delete a project |
-| POST | `/api/projects/:id/validate` | Run deterministic validation |
-| POST | `/api/projects/:id/analyze` | Request structured AI analysis |
-| GET | `/api/teams` | List authenticated user's teams/roles using SQL JOIN |
+`createArchitectureValidator(rules)` returns a function that closes over a rule array. The default rules detect direct client/database access, isolated nodes, self-edges, a missing backend, disconnected authentication, backend-without-persistence and potential single points of failure. Each issue contains severity, title, message, affected component IDs and recommendation. A hoisted helper calculates error/warning/info totals.
 
-Example validation response:
+## AI contract
 
-```json
-{
-  "valid": false,
-  "issues": [{
-    "ruleId": "NO_CLIENT_DATABASE_EDGE",
-    "severity": "error",
-    "message": "Clients must not connect directly to databases.",
-    "elementIds": ["web-db"]
-  }]
-}
-```
+The prompt includes role, scope, explicit instruction/data separation, anti-injection guidance, assessment priorities and a 30,000-character bound. Only selected graph fields and deterministic results are serialized. OpenAI is asked for strict JSON Schema output. Zod independently checks nested fields, enums, lengths, array sizes and unknown keys. Successful results return the analysis plus model/input/output/total token metadata. Provider, JSON or schema errors become a safe `502`.
 
-## Architecture validation rules (planned)
+## HTTP and error paths
 
-1. Project name, node IDs, node types, and edge endpoints are required.
-2. Node IDs must be unique; edge IDs must be unique.
-3. Every edge must point to existing source and target nodes.
-4. An edge may not connect a node to itself unless an explicit future rule permits it.
-5. Client nodes may not connect directly to database nodes.
-6. Database nodes must have at least one service dependency to be considered connected.
-7. Protocol values must be appropriate for the connected node types.
+- `201` project/account creation.
+- `200` reads, updates, validation and analysis.
+- `204` successful delete with no response body.
+- `400` malformed/invalid JSON or graph/auth input.
+- `401` missing, expired or invalid authentication.
+- `404` owner-scoped resource not found (also avoids revealing another owner's project).
+- `409` duplicate account email.
+- `413` graph exceeds supported limits.
+- `429` auth request allowance exceeded.
+- `502` AI provider/output failure.
+- `503` AI is not configured.
+- `500` unexpected failure with hidden internal details.
 
-Rules will report issues, not silently change a user's design.
+## Test design
 
-## AI structured output schema (planned)
-
-```json
-{
-  "summary": "string",
-  "strengths": ["string"],
-  "risks": [{ "title": "string", "severity": "low|medium|high", "explanation": "string" }],
-  "recommendations": [{ "priority": "low|medium|high", "action": "string", "rationale": "string" }],
-  "assumptions": ["string"]
-}
-```
-
-The backend will constrain the prompt to this schema, parse JSON, validate required fields and enums, and reject or retry invalid model output without exposing raw provider errors.
-
-## Error handling paths (planned)
-
-- Invalid JSON or request schema: `400 Bad Request`.
-- Missing/invalid JWT: `401 Unauthorized`.
-- Authenticated user lacks ownership or membership: `403 Forbidden`.
-- Unknown project: `404 Not Found`.
-- Duplicate account email: `409 Conflict`.
-- Database, validation-service, or LLM-provider failure: normalized `500`/`502` responses with a safe error code and server logging.
+Pure unit tests cover graph validation closures, request constraints, rate limiting, fixture callbacks/Promises, prompt boundaries and structured-output parsing. Supertest drives the real Express middleware/router stack with fake persistence/AI boundaries, verifying JWT rejection plus create/list/validate/analyze/delete behavior. Live infrastructure tests remain a future addition because they require provisioned services and credentials.

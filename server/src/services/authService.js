@@ -41,7 +41,8 @@ export function createAuthService(pool, jwtSecret) {
         throw new AppError(401, 'Invalid email or password.');
       }
 
-      const { password_hash: _passwordHash, ...publicUser } = user;
+      const publicUser = { ...user };
+      delete publicUser.password_hash;
       return { user: publicUser, token: createToken(user.id) };
     },
 
