@@ -79,6 +79,16 @@ cd client && npm ci && npm run build
 
 External MongoDB, PostgreSQL and OpenAI calls require local credentials and are not executed by the isolated test suite. The tests inject fakes at those boundaries and verify API, ownership, validation, prompt, schema and usage behavior.
 
+## Project Score coverage
+
+The repository was re-audited against the exact 63-concept list:
+
+- **25/25 mandatory concepts implemented** — 4.6 available points.
+- **17 optional concepts implemented** — 3.6 available points.
+- **8.2 total repository-backed points available**, subject to successful viva demonstration.
+
+This does not mean all 63 concepts are implemented. Unrelated features such as payments, OAuth, RAG, Redis, WebSockets and SSR are intentionally not fabricated. See [VIVA_CONCEPT_MAP.md](VIVA_CONCEPT_MAP.md) for all 63 rows, exact evidence, partial work that must not be claimed, and the recommended viva selection.
+
 ## Security and trade-offs
 
 - Auth endpoints have an in-memory fixed-window rate limiter. A distributed deployment should replace it with Redis-backed limiting.
